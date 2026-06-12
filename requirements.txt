@@ -1,7 +1,7 @@
-Set-Content requirements.txt "livekit-agents[openai,silero]
+livekit-agents[openai,silero]
 sarvamai
 httpx
 python-dotenv
 fastapi
 uvicorn
-livekit-api"
+livekit-api
