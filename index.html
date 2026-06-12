@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>குயில் ஓசை — Tamil AI Voice Assistant</title>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@700;900&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:      #0a0e06;
+    --surface: #141a0e;
+    --border:  #263018;
+    --gold:    #c9920a;
+    --gold2:   #f5c842;
+    --green:   #3a6020;
+    --text:    #f0e8d0;
+    --muted:   #7a7a50;
+    --success: #5aaa3a;
+    --danger:  #d04040;
+  }
+
+  body {
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 50% 0%, #1e2a10 0%, #0a0e06 55%);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 24px;
+  }
+
+  /* ── 3D Tamil text ── */
+  .brand-3d {
+    text-align: center;
+    line-height: 1;
+    padding: 8px 0 4px;
+  }
+
+  .brand-3d .word {
+    display: block;
+    font-family: 'Noto Sans Tamil', 'Latha', serif;
+    font-size: 72px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    color: #ffe580;
+    text-shadow:
+      1px 1px 0 #e8b800,
+      2px 2px 0 #d4a000,
+      3px 3px 0 #c09000,
+      4px 4px 0 #ac8000,
+      5px 5px 0 #987000,
+      6px 6px 0 #845e00,
+      7px 7px 0 #704e00,
+      8px 8px 0 #5a3e00,
+      9px 9px 0 #3d2800,
+      10px 10px 0 #2a1a00,
+      11px 11px 14px rgba(0,0,0,0.7);
+    -webkit-text-stroke: 1px #c49010;
+  }
+
+  .brand-3d .word:first-child { margin-bottom: 2px; }
+
+  .music-notes {
+    font-size: 18px;
+    color: var(--gold2);
+    opacity: 0.6;
+    letter-spacing: 6px;
+    margin-top: 6px;
+    display: block;
+    animation: float-notes 3s ease-in-out infinite;
+  }
+
+  @keyframes float-notes {
+    0%,100% { opacity: 0.5; transform: translateY(0); }
+    50%     { opacity: 0.9; transform: translateY(-4px); }
+  }
+
+  .subtitle {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 300;
+    text-align: center;
+    letter-spacing: 0.04em;
+  }
+
+  /* ── Orb ── */
+  .orb-wrap {
+    position: relative;
+    width: 150px;
+    height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .orb-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1.5px solid rgba(197,146,10,0.18);
+    animation: pulse-ring 2.6s ease-out infinite;
+  }
+  .orb-ring:nth-child(1) { width: 150px; height: 150px; animation-delay: 0s; }
+  .orb-ring:nth-child(2) { width: 120px; height: 120px; animation-delay: 0.55s; }
+  .orb-ring:nth-child(3) { width: 94px;  height: 94px;  animation-delay: 1.1s; }
+
+  @keyframes pulse-ring {
+    0%   { opacity: 0.8; transform: scale(1); }
+    100% { opacity: 0;   transform: scale(1.2); }
+  }
+
+  .orb {
+    width: 74px;
+    height: 74px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 36% 34%, #ffe088, #c49010 55%, #5a3a08);
+    box-shadow: 0 0 28px rgba(197,146,10,0.5), inset 0 1px 3px rgba(255,240,160,0.4);
+    border: 2px solid rgba(245,200,66,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    position: relative;
+    z-index: 2;
+  }
+
+  .orb:hover { transform: scale(1.09); box-shadow: 0 0 50px rgba(197,146,10,0.7); }
+  .orb.listening { animation: orb-breathe 1.1s ease-in-out infinite; }
+  .orb.speaking  { animation: orb-speak 0.45s ease-in-out infinite alternate; }
+
+  @keyframes orb-breathe {
+    0%,100% { transform: scale(1);    box-shadow: 0 0 28px rgba(197,146,10,0.5); }
+    50%     { transform: scale(1.12); box-shadow: 0 0 60px rgba(197,146,10,0.8); }
+  }
+  @keyframes orb-speak {
+    from { transform: scale(1.06); box-shadow: 0 0 44px rgba(90,160,40,0.55); }
+    to   { transform: scale(1.14); box-shadow: 0 0 72px rgba(90,160,40,0.9); }
+  }
+
+  .mic-icon { width: 26px; height: 26px; }
+
+  /* ── Status ── */
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 16px;
+    transition: all 0.3s;
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+    flex-shrink: 0;
+  }
+
+  .status-pill.listening .status-dot { background: var(--gold2);  animation: blink 1s infinite; }
+  .status-pill.speaking  .status-dot { background: var(--success); animation: blink 0.5s infinite; }
+  .status-pill.error     .status-dot { background: var(--danger); }
+
+  @keyframes blink { 0%,100%{opacity:1}50%{opacity:0.2} }
+
+  /* ── Transcript ── */
+  .transcript {
+    width: 100%;
+    max-width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 20px;
+    min-height: 76px;
+    max-height: 170px;
+    overflow-y: auto;
+    font-size: 14px;
+    line-height: 1.75;
+  }
+
+  .t-label {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .user-line  { color: var(--gold2); margin-bottom: 4px; }
+  .agent-line { color: var(--text);  margin-bottom: 4px; }
+  .empty      { color: var(--muted); font-style: italic; }
+
+  /* ── Controls ── */
+  .controls { display: flex; gap: 12px; }
+
+  .btn {
+    padding: 10px 28px;
+    border-radius: 10px;
+    border: none;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--gold2), var(--gold));
+    color: #1a1005;
+    font-weight: 600;
+    box-shadow: 0 2px 12px rgba(197,146,10,0.35);
+  }
+  .btn-primary:hover { box-shadow: 0 4px 22px rgba(197,146,10,0.6); transform: translateY(-1px); }
+
+  .btn-danger {
+    background: rgba(208,64,64,0.1);
+    color: var(--danger);
+    border: 1px solid rgba(208,64,64,0.22);
+  }
+  .btn-danger:hover { background: rgba(208,64,64,0.18); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; }
+
+  footer {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+</style>
+</head>
+<body>
+
+<!-- 3D Tamil brand text -->
+<div class="brand-3d">
+  <span class="word">குயில்</span>
+  <span class="word">ஓசை</span>
+  <span class="music-notes">♪ ♫ ♪</span>
+</div>
+
+<p class="subtitle">தமிழில் பேசுங்கள் — செய்தி, தகவல், உதவி அனைத்தும்</p>
+
+<!-- Orb -->
+<div class="orb-wrap">
+  <div class="orb-ring"></div>
+  <div class="orb-ring"></div>
+  <div class="orb-ring"></div>
+  <div class="orb" id="orb" onclick="toggleCall()">
+    <svg class="mic-icon" viewBox="0 0 24 24" fill="none">
+      <path d="M12 2a3.5 3.5 0 0 1 3.5 3.5v5a3.5 3.5 0 0 1-7 0v-5A3.5 3.5 0 0 1 12 2z" fill="#1a1005"/>
+      <path d="M19 10a7 7 0 0 1-14 0M12 19v3M9 22h6"
+            stroke="#1a1005" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+  </div>
+</div>
+
+<!-- Status -->
+<div class="status-pill" id="statusPill">
+  <div class="status-dot"></div>
+  <span id="statusText">உருண்டையை கிளிக் செய்யுங்கள்</span>
+</div>
+
+<!-- Transcript -->
+<div class="transcript" id="transcript">
+  <div class="t-label">உரையாடல்</div>
+  <div id="transcriptBody" class="empty">உங்கள் உரையாடல் இங்கே தெரியும்...</div>
+</div>
+
+<!-- Buttons -->
+<div class="controls">
+  <button class="btn btn-primary" id="startBtn" onclick="toggleCall()">அழைப்பு தொடங்கு</button>
+  <button class="btn btn-danger"  id="stopBtn"  onclick="stopCall()" disabled>முடிக்கவும்</button>
+</div>
+
+<footer>Powered by Sarvam AI · GPT-4o · LiveKit</footer>
+
+<script>
+const { Room, RoomEvent, Track, createLocalTracks } = LivekitClient;
+let room = null, connected = false;
+
+function setStatus(state, text) {
+  document.getElementById('statusPill').className = 'status-pill ' + state;
+  document.getElementById('statusText').textContent = text;
+}
+
+function addLine(role, text) {
+  const body = document.getElementById('transcriptBody');
+  if (body.classList.contains('empty')) { body.innerHTML = ''; body.classList.remove('empty'); }
+  const line = document.createElement('div');
+  line.className = role === 'user' ? 'user-line' : 'agent-line';
+  line.textContent = (role === 'user' ? '🎤 நீங்கள்: ' : '🐦 குயில்: ') + text;
+  body.appendChild(line);
+  document.getElementById('transcript').scrollTop = 9999;
+}
+
+async function toggleCall() {
+  if (connected) { stopCall(); return; }
+  setStatus('', 'இணைக்கிறோம்...');
+  document.getElementById('startBtn').disabled = true;
+  try {
+    const data = await fetch('/token').then(r => r.json());
+    room = new Room();
+    room.on(RoomEvent.TrackSubscribed, (track) => {
+      if (track.kind === Track.Kind.Audio) {
+        track.attach();
+        const orb = document.getElementById('orb');
+        orb.classList.remove('listening'); orb.classList.add('speaking');
+        setStatus('speaking', 'குயில் பேசுகிறது...');
+      }
+    });
+    room.on(RoomEvent.TrackUnsubscribed, () => {
+      const orb = document.getElementById('orb');
+      orb.classList.remove('speaking'); orb.classList.add('listening');
+      setStatus('listening', 'தமிழில் பேசுங்கள்...');
+    });
+    room.on(RoomEvent.DataReceived, (payload) => {
+      try {
+        const msg = JSON.parse(new TextDecoder().decode(payload));
+        if (msg.type === 'transcript') addLine(msg.role, msg.text);
+      } catch {}
+    });
+    room.on(RoomEvent.Disconnected, () => {
+      connected = false;
+      document.getElementById('orb').classList.remove('listening','speaking');
+      setStatus('', 'உரையாடல் முடிந்தது');
+      document.getElementById('startBtn').disabled = false;
+      document.getElementById('startBtn').textContent = 'அழைப்பு தொடங்கு';
+      document.getElementById('stopBtn').disabled = true;
+    });
+    await room.connect(data.url, data.token);
+    const tracks = await createLocalTracks({ audio: true, video: false });
+    for (const t of tracks) await room.localParticipant.publishTrack(t);
+    connected = true;
+    document.getElementById('orb').classList.add('listening');
+    setStatus('listening', 'தமிழில் பேசுங்கள்...');
+    document.getElementById('startBtn').textContent = 'இணைக்கப்பட்டது';
+    document.getElementById('stopBtn').disabled = false;
+  } catch (err) {
+    setStatus('error', 'பிழை: ' + err.message);
+    document.getElementById('startBtn').disabled = false;
+  }
+}
+
+async function stopCall() {
+  if (room) { await room.disconnect(); room = null; }
+  connected = false;
+  document.getElementById('orb').classList.remove('listening','speaking');
+  setStatus('', 'உரையாடல் முடிந்தது');
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('startBtn').textContent = 'அழைப்பு தொடங்கு';
+  document.getElementById('stopBtn').disabled = true;
+}
+</script>
+</body>
+</html>
